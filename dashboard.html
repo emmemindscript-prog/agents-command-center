@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Command Center</title>
+    <style>
+        :root {
+            --bg-primary: #0F0F0F; --bg-card: #1A1A1A; --bg-hover: #252525; --bg-input: #262626;
+            --border: #2A2A2A; --border-active: #3A3A3A;
+            --text-primary: #F5F5F5; --text-secondary: #A3A3A3; --text-muted: #6B7280;
+            --accent-success: #10B981; --accent-warning: #F59E0B; --accent-critical: #EF4444;
+            --accent-info: #3B82F6; --accent-purple: #A855F7;
+            --space-xs: 4px; --space-sm: 8px; --space-md: 16px; --space-lg: 24px; --space-xl: 32px;
+            --font-body: system-ui, -apple-system, sans-serif;
+            --font-mono: 'SF Mono', Monaco, monospace;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: var(--bg-primary); color: var(--text-primary); font-family: var(--font-body); font-size: 14px; line-height: 1.5; min-height: 100vh; }
+        .container { max-width: 1400px; margin: 0 auto; padding: var(--space-lg); }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-xl); padding-bottom: var(--space-lg); border-bottom: 1px solid var(--border); }
+        .header-title { font-size: 24px; font-weight: 600; display: flex; align-items: center; gap: var(--space-md); }
+        .header-meta { display: flex; align-items: center; gap: var(--space-lg); }
+        .badge { background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; font-size: 12px; font-weight: 500; }
+        .badge-new { background: var(--accent-success); color: white; font-size: 10px; padding: 2px 8px; border-radius: 12px; margin-left: 8px; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .online { background: var(--accent-success); box-shadow: 0 0 8px var(--accent-success); }
+        .working { background: var(--accent-info); box-shadow: 0 0 8px var(--accent-info); }
+        .warning { background: var(--accent-warning); }
+        
+        .dashboard-grid { display: grid; gap: var(--space-lg); grid-template-columns: 1fr 1fr 1fr; grid-template-areas: "tasks agents deliverables" "commandbox commandbox logs" "storage storage storage"; }
+        @media (max-width: 1024px) { .dashboard-grid { grid-template-columns: 1fr 1fr; grid-template-areas: "tasks agents" "deliverables deliverables" "commandbox logs" "storage storage"; } }
+        @media (max-width: 768px) { .dashboard-grid { grid-template-columns: 1fr; grid-template-areas: "tasks" "agents" "deliverables" "commandbox" "logs" "storage"; } }
+        
+        .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: var(--space-lg); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-md); }
+        .card-title { font-size: 16px; font-weight: 600; }
+        
+        .tasks-section { grid-area: tasks; }
+        .tabs { display: flex; gap: var(--space-sm); margin-bottom: var(--space-md); }
+        .tab { padding: 8px 16px; border-radius: 6px; background: var(--bg-hover); border: 1px solid var(--border); font-size: 12px; cursor: pointer; transition: all 0.2s; }
+        .tab.active { background: var(--accent-info); color: white; border-color: var(--accent-info); }
+        .task-list { max-height: 300px; overflow-y: auto; }
+        .task-item { display: flex; align-items: center; justify-content: space-between; padding: var(--space-sm) var(--space-md); border-radius: 8px; margin-bottom: var(--space-sm); border: 1px solid var(--border); background: var(--bg-hover); transition: all 0.2s; cursor: pointer; }
+        .task-item:hover { border-color: var(--border-active); }
+        .task-item.done { opacity: 0.6; border-color: var(--accent-success); text-decoration: line-through; }
+        .task-title { font-weight: 500; }
+        .task-agent { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--bg-card); border: 1px solid var(--border); }
+        .task-agent.purple { border-color: var(--accent-purple); color: var(--accent-purple); }
+        .task-agent.blue { border-color: var(--accent-info); color: var(--accent-info); }
+        .task-agent.green { border-color: var(--accent-success); color: var(--accent-success); }
+        
+        .agents-section { grid-area: agents; }
+        .agents-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-sm); }
+        .agent-card { background: var(--bg-hover); border: 1px solid var(--border); border-radius: 8px; padding: var(--space-md); text-align: center; cursor: pointer; transition: all 0.2s; }
+        .agent-card:hover { border-color: var(--accent-info); transform: translateY(-2px); }
+        .agent-card.working { border-color: var(--accent-info); background: rgba(59, 130, 246, 0.1); }
+        .agent-icon { font-size: 20px; margin-bottom: var(--space-xs); }
+        .agent-name { font-size: 12px; font-weight: 600; }
+        .agent-status { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+        
+        .deliverables-section { grid-area: deliverables; }
+        .deliverables-list { max-height: 250px; overflow-y: auto; }
+        .deliverable-item { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm); border-radius: 6px; transition: all 0.2s; border: 1px solid transparent; }
+        .deliverable-item:hover { background: var(--bg-hover); border-color: var(--border); cursor: pointer; }
+        .deliverable-item.new { border-left: 3px solid var(--accent-success); }
+        .deliverable-icon { font-size: 18px; }
+        .deliverable-content { flex: 1; min-width: 0; }
+        .deliverable-title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .deliverable-meta { font-size: 11px; color: var(--text-muted); }
+        
+        .commandbox-section { grid-area: commandbox; }
+        .command-input-group { display: flex; gap: var(--space-sm); margin-bottom: var(--space-md); }
+        .command-input { flex: 1; background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; color: var(--text-primary); font-size: 14px; }
+        .command-input:focus { outline: none; border-color: var(--accent-info); }
+        .btn { padding: 12px 24px; border-radius: 8px; border: none; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+        .btn-primary { background: var(--accent-info); color: white; }
+        .btn-primary:hover { background: #2563EB; }
+        .command-suggestions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+        .suggestion-chip { background: var(--bg-hover); border: 1px solid var(--border); border-radius: 16px; padding: 4px 12px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+        .suggestion-chip:hover { border-color: var(--accent-info); color: var(--accent-info); }
+        
+        .logs-section { grid-area: logs; }
+        .logs-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-sm); }
+        .logs-container { background: var(--bg-primary); border: 1px solid var(--border); border-radius: 8px; padding: var(--space-md); height: 200px; overflow-y: auto; font-family: var(--font-mono); font-size: 12px; }
+        .log-entry { display: flex; gap: var(--space-sm); margin-bottom: 4px; line-height: 1.4; }
+        .log-time { color: var(--text-muted); min-width: 60px; }
+        .log-level { font-weight: 600; min-width: 50px; }
+        .log-level.success { color: var(--accent-success); }
+        .log-level.info { color: var(--accent-info); }
+        .log-level.warning { color: var(--accent-warning); }
+        .log-level.error { color: var(--accent-critical); }
+        
+        .storage-section { grid-area: storage; }
+        .storage-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-md); }
+        .storage-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-md); }
+        .storage-item { background: var(--bg-hover); border-radius: 8px; padding: var(--space-md); border: 1px solid var(--border); }
+        .storage-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-sm); font-size: 12px; }
+        .storage-bar { height: 8px; background: var(--bg-input); border-radius: 4px; overflow: hidden; }
+        .storage-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+        .storage-fill.safe { background: var(--accent-success); }
+        .storage-fill.warning { background: var(--accent-warning); }
+        .storage-fill.critical { background: var(--accent-critical); }
+        .storage-value { font-size: 11px; color: var(--text-muted); margin-top: var(--space-xs); text-align: right; }
+        
+        .notes-section { margin-top: var(--space-md); }
+        .notes-textarea { width: 100%; min-height: 80px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; padding: var(--space-md); color: var(--text-primary); font-family: var(--font-body); font-size: 13px; resize: vertical; }
+        .notes-textarea:focus { outline: none; border-color: var(--accent-info); }
+        .notes-saved { font-size: 11px; color: var(--accent-success); margin-top: var(--space-xs); }
+        
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: var(--space-xl); max-width: 500px; width: 90%; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-md); }
+        .modal-title { font-size: 18px; font-weight: 600; }
+        .modal-close { background: none; border: none; color: var(--text-secondary); font-size: 20px; cursor: pointer; }
+        .modal-close:hover { color: var(--text-primary); }
+        .modal-content { color: var(--text-secondary); line-height: 1.6; }
+        .modal-preview { background: var(--bg-primary); border: 1px solid var(--border); border-radius: 8px; padding: var(--space-md); font-family: var(--font-mono); font-size: 12px; margin-top: var(--space-md); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-title">
+                <span>👻</span>
+                <span>Agent Command Center</span>
+            </div>
+            <div class="header-meta">
+                <span class="badge"><span class="status-dot online"></span> System Online</span>
+                <span class="badge" id="clock">--:--</span>
+            </div>
+        </header>
+
+        <div class="dashboard-grid">
+            <!-- Tasks Section -->
+            <div class="card tasks-section">
+                <div class="card-header">
+                    <h2 class="card-title">📋 Tasks</h2>
+                </div>
+                <div class="tabs">
+                    <div class="tab active" data-tab="active">Active</div>
+                    <div class="tab" data-tab="completed">Completed</div>
+                    <div class="tab" data-tab="all">All</div>
+                </div>
+                <div class="task-list" id="taskList"></div>
+            </div>
+
+            <!-- Agents Section -->
+            <div class="card agents-section">
+                <div class="card-header">
+                    <h2 class="card-title">👥 Agents</h2>
+                </div>
+                <div class="agents-grid" id="agentsGrid"></div>
+            </div>
+
+            <!-- Deliverables Section -->
+            <div class="card deliverables-section">
+                <div class="card-header">
+                    <h2 class="card-title">📦 Deliverables</h2>
+                </div>
+                <div class="deliverables-list" id="deliverablesList"></div>
+            </div>
+
+            <!-- Command Box Section -->
+            <div class="card commandbox-section">
+                <div class="card-header">
+                    <h2 class="card-title">⌨️ Command</h2>
+                </div>
+                <div class="command-input-group">
+                    <input type="text" class="command-input" id="commandInput" placeholder="/fase 4 project-name">
+                    <button class="btn btn-primary" id="executeBtn">Execute</button>
+                </div>
+                <div class="command-suggestions">
+                    <span class="suggestion-chip" data-cmd="/fase 4 dashboard">/fase 4 dashboard</span>
+                    <span class="suggestion-chip" data-cmd="/fase 5 docs">/fase 5 docs</span>
+                    <span class="suggestion-chip" data-cmd="/fase 6 qa">/fase 6 qa</span>
+                    <span class="suggestion-chip" data-cmd="/fase 7 outreach">/fase 7 outreach</span>
+                    <span class="suggestion-chip" data-cmd="/fase 8 social">/fase 8 social</span>
+                    <span class="suggestion-chip" data-cmd="/status">/status</span>
+                </div>
+            </div>
+
+            <!-- Logs Section -->
+            <div class="card logs-section">
+                <div class="card-header">
+                    <h2 class="card-title">📡 Live Logs</h2>
+                </div>
+                <div class="logs-container" id="logsContainer"></div>
+            </div>
+
+            <!-- Storage Section -->
+            <div class="card storage-section">
+                <div class="card-header">
+                    <h2 class="card-title">💾 Storage</h2>
+                </div>
+                <div class="storage-bars" id="storageBars"></div>
+                <div class="notes-section">
+                    <textarea class="notes-textarea" id="notesArea" placeholder="Quick notes... (auto-saved)"></textarea>
+                    <div class="notes-saved" id="notesSaved" style="display: none;">✓ Saved</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal-overlay" id="modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modalTitle">Deliverable Preview</h3>
+                <button class="modal-close" id="modalClose">&times;</button>
+            </div>
+            <div class="modal-content">
+                <p id="modalDesc"></p>
+                <div class="modal-preview" id="modalPreview"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Mock Data
+        const agents = [
+            { id: 'manager', name: 'Manager', icon: '👔', status: 'online', phase: 'Fase 1' },
+            { id: 'atlas', name: 'Atlas', icon: '🌍', status: 'online', phase: 'Fase 2' },
+            { id: 'pm', name: 'Product-PM', icon: '📋', status: 'working', phase: 'Fase 3' },
+            { id: 'senior', name: 'Senior-Dev', icon: '💻', status: 'working', phase: 'Fase 4' },
+            { id: 'writer', name: 'Tech-Writer', icon: '✍️', status: 'offline', phase: 'Fase 5' },
+            { id: 'sentinel', name: 'Sentinel', icon: '🔒', status: 'offline', phase: 'Fase 6' },
+            { id: 'scribe', name: 'Copywriter', icon: '📝', status: 'offline', phase: 'Fase 7' },
+            { id: 'clip', name: 'Clip/Postiz', icon: '📱', status: 'offline', phase: 'Fase 8' }
+        ];
+
+        const tasks = [
+            { id: 1, title: 'Read market report from Atlas', agent: 'Product-PM', phase: 'Fase 3', done: true },
+            { id: 2, title: 'Draft PRD for dashboard project', agent: 'Product-PM', phase: 'Fase 3', done: true },
+            { id: 3, title: 'Build complete dashboard.html', agent: 'Senior-Dev', phase: 'Fase 4', done: false },
+            { id: 4, title: 'Write README and MANUAL files', agent: 'Tech-Writer', phase: 'Fase 5', done: false },
+            { id: 5, title: 'Generate QA report and security check', agent: 'Sentinel', phase: 'Fase 6', done: false },
+            { id: 6, title: 'Create outreach message templates', agent: 'Copywriter', phase: 'Fase 7', done: false },
+            { id: 7, title: 'Draft social content for launch', agent: 'Clip/Postiz', phase: 'Fase 8', done: false }
+        ];
+
+        const deliverables = [
+            { name: 'dashboard.html', type: 'html', size: '15KB', date: '2026-03-07', status: 'new' },
+            { name: 'README.md', type: 'markdown', size: '2KB', date: '2026-03-07', status: 'pending' },
+            { name: 'MANUAL.md', type: 'markdown', size: '3KB', date: '2026-03-07', status: 'pending' },
+            { name: 'QA-REPORT.md', type: 'markdown', size: '4KB', date: '2026-03-07', status: 'pending' },
+            { name: 'outreach-messages.md', type: 'markdown', size: '8KB', date: '2026-03-07', status: 'pending' },
+            { name: 'social-content.md', type: 'markdown', size: '6KB', date: '2026-03-07', status: 'pending' },
+            { name: 'dashboard-style-guide.md', type: 'markdown', size: '4KB', date: '2026-03-07', status: 'completed' },
+            { name: 'dashboard-prompt-for-mocha.txt', type: 'txt', size: '4KB', date: '2026-03-07', status: 'completed' }
+        ];
+
+        const logs = [
+            { time: '19:45', level: 'info', message: 'Dashboard generation started' },
+            { time: '19:47', level: 'success', message: 'CSS styles completed with custom variables' },
+            { time: '19:48', level: 'info', message: 'HTML structure built with grid layout' },
+            { time: '19:49', level: 'warning', message: 'JavaScript functionality requires testing' },
+            { time: '19:50', level: 'success', message: 'LocalStorage integration complete' },
+            { time: '19:51', level: 'info', message: 'Modal preview system ready' },
+            { time: '19:52', level: 'success', message: 'Responsive design finalized' }
+        ];
+
+        const storage = [
+            { label: 'Workspace', value: 75, max: 100, warning: false },
+            { label: 'Agent-Cache', value: 45, max: 100, warning: false },
+            { label: 'Logs', value: 88, max: 100, warning: true },
+            { label: 'Memory', value: 22, max: 100, warning: false }
+        ];
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            renderAgents();
+            renderTasks();
+            renderDeliverables();
+            renderLogs();
+            renderStorage();
+            setupEventListeners();
+            loadNotes();
+            updateClock();
+            setInterval(updateClock, 60000);
+            
+            // Initial log entry
+            addLog('Dashboard initialized successfully', 'success');
+        });
+
+        // Agents
+        function renderAgents() {
+            const grid = document.getElementById('agentsGrid');
+            grid.innerHTML = agents.map(agent => `
+                <div class="agent-card ${agent.status === 'working' ? 'working' : ''}" data-agent="${agent.id}">
+                    <div class="agent-icon">${agent.icon}</div>
+                    <div class="agent-name">${agent.name}</div>
+                    <div class="agent-status">
+                        <span class="status-dot ${agent.status}"></span>
+                        ${agent.status}
+                    </div>
+                    <div class="agent-phase">${agent.phase}</div>
+                </div>
+            `).join('');
+        }
+
+        // Tasks
+        function renderTasks() {
+            const container = document.getElementById('taskList');
+            const activeTab = document.querySelector('.tab.active').dataset.tab;
+            
+            let filteredTasks = tasks;
+            if (activeTab === 'active') filteredTasks = tasks.filter(t => !t.done);
+            if (activeTab === 'completed') filteredTasks = tasks.filter(t => t.done);
+            
+            container.innerHTML = filteredTasks.map(task => `
+                <div class="task-item ${task.done ? 'done' : ''}" data-task="${task.id}">
+                    <div class="task-meta">
+                        <div class="task-title">${task.title}</div>
+                        <div class="task-agent ${getAgentColor(task.phase)}">${task.agent}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function getAgentColor(phase) {
+            if (phase.includes('1')) return 'purple';
+            if (phase.includes('2') || phase.includes('3')) return 'blue';
+            return 'green';
+        }
+
+        // Deliverables
+        function renderDeliverables() {
+            const container = document.getElementById('deliverablesList');
+            container.innerHTML = deliverables.map(item => `
+                <div class="deliverable-item${item.status === 'new' ? ' new' : ''}" data-deliverable="${item.name}">
+                    <div class="deliverable-icon">${getFileIcon(item.type)}</div>
+                    <div class="deliverable-content">
+                        <div class="deliverable-title">${item.name}</div>
+                        <div class="deliverable-meta">${item.size} • ${item.date}</div>
+                    </div>
+                    ${item.status === 'new' ? '<span class="badge-new">NEW</span>' : ''}
+                </div>
+            `).join('');
+        }
+
+        function getFileIcon(type) {
+            const icons = { html: '🌐', markdown: '📝', txt: '📄' };
+            return icons[type] || '📄';
+        }
+
+        // Logs
+        function renderLogs() {
+            const container = document.getElementById('logsContainer');
+            container.innerHTML = logs.slice(-10).reverse().map(log => `
+                <div class="log-entry">
+                    <span class="log-time">${log.time}</span>
+                    <span class="log-level ${log.level}">[${log.level.toUpperCase()}]</span>
+                    <span>${log.message}</span>
+                </div>
+            `).join('');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function addLog(message, level = 'info') {
+            logs.push({
+                time: new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }),
+                level: level,
+                message: message
+            });
+            if (logs.length > 100) logs.shift();
+            renderLogs();
+        }
+
+        // Storage
+        function renderStorage() {
+            const container = document.getElementById('storageBars');
+            container.innerHTML = storage.map(item => `
+                <div class="storage-item">
+                    <div class="storage-label">
+                        <span>${item.label}</span>
+                        <span>${item.value}%</span>
+                    </div>
+                    <div class="storage-bar">
+                        <div class="storage-fill ${item.warning ? 'warning' : 'safe'}" style="width: ${item.value}%"></div>
+                    </div>
+                    <div class="storage-value">Used ${item.value}% of ${item.max}</div>
+                </div>
+            `).join('');
+        }
+
+        // Event Listeners
+        function setupEventListeners() {
+            // Tabs
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    renderTasks();
+                });
+            });
+
+            // Task click
+            document.getElementById('taskList').addEventListener('click', (e) => {
+                const taskItem = e.target.closest('.task-item');
+                if (taskItem) {
+                    const taskId = parseInt(taskItem.dataset.task);
+                    const task = tasks.find(t => t.id === taskId);
+                    if (task) {
+                        task.done = !task.done;
+                        renderTasks();
+                        addLog(`Task "${task.title}" ${task.done ? 'completed' : 'reopened'}`, task.done ? 'success' : 'info');
+                    }
+                }
+            });
+
+            // Deliverable click - open modal
+            document.getElementById('deliverablesList').addEventListener('click', (e) => {
+                const item = e.target.closest('.deliverable-item');
+                if (item) {
+                    const name = item.dataset.deliverable;
+                    const deliverable = deliverables.find(d => d.name === name);
+                    if (deliverable) showModal(deliverable);
+                }
+            });
+
+            // Agent cards
+            document.getElementById('agentsGrid').addEventListener('click', (e) => {
+                const card = e.target.closest('.agent-card');
+                if (card) {
+                    const agentId = card.dataset.agent;
+                    const agent = agents.find(a => a.id === agentId);
+                    if (agent) {
+                        addLog(`Agent ${agent.name} selected (${agent.phase})`, 'info');
+                    }
+                }
+            });
+
+            // Command execution
+            document.getElementById('executeBtn').addEventListener('click', executeCommand);
+            document.getElementById('commandInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') executeCommand();
+            });
+
+            // Suggestion chips
+            document.querySelectorAll('.suggestion-chip').forEach(chip => {
+                chip.addEventListener('click', () => {
+                    document.getElementById('commandInput').value = chip.dataset.cmd;
+                });
+            });
+
+            // Modal close
+            document.getElementById('modalClose').addEventListener('click', hideModal);
+            document.getElementById('modal').addEventListener('click', (e) => {
+                if (e.target === document.getElementById('modal')) hideModal();
+            });
+
+            // Notes auto-save
+            const notesArea = document.getElementById('notesArea');
+            const notesSaved = document.getElementById('notesSaved');
+            let saveTimeout;
+            notesArea.addEventListener('input', () => {
+                clearTimeout(saveTimeout);
+                notesSaved.style.display = 'none';
+                saveTimeout = setTimeout(() => {
+                    localStorage.setItem('dashboard_notes', notesArea.value);
+                    notesSaved.style.display = 'block';
+                    setTimeout(() => notesSaved.style.display = 'none', 2000);
+                }, 500);
+            });
+        }
+
+        // Command execution
+        function executeCommand() {
+            const input = document.getElementById('commandInput');
+            const command = input.value.trim();
+            if (!command) return;
+
+            addLog(`Executing: ${command}`, 'info');
+
+            // Parse command
+            if (command.startsWith('/fase')) {
+                const parts = command.split(' ');
+                const phase = parts[1];
+                const project = parts.slice(2).join(' ') || 'project';
+                
+                if (phase && /^[0-9]+$/.test(phase)) {
+                    addLog(`Switched to Fase ${phase} for ${project}`, 'success');
+                    
+                    // Update active phase visually
+                    agents.forEach(a => {
+                        if (a.phase === `Fase ${phase}`) {
+                            a.status = 'working';
+                        }
+                    });
+                    renderAgents();
+                } else {
+                    addLog('Invalid phase number. Use: /fase <number> <project>', 'error');
+                }
+            } else if (command === '/status') {
+                const working = agents.filter(a => a.status === 'working').map(a => a.name).join(', ') || 'None';
+                addLog(`Active agents: ${working}`, 'info');
+            } else if (command === '/help') {
+                addLog('Commands: /fase <n> <project>, /status, /help', 'info');
+            } else {
+                addLog(`Unknown command: ${command}`, 'warning');
+            }
+
+            input.value = '';
+        }
+
+        // Modal functions
+        function showModal(deliverable) {
+            const modal = document.getElementById('modal');
+            const title = document.getElementById('modalTitle');
+            const desc = document.getElementById('modalDesc');
+            const preview = document.getElementById('modalPreview');
+
+            title.textContent = deliverable.name;
+            desc.textContent = `File type: ${deliverable.type} | Size: ${deliverable.size} | Created: ${deliverable.date}`;
+            
+            // Generate preview (first 50 chars)
+            const previewText = generatePreview(deliverable.name);
+            preview.textContent = previewText;
+
+            modal.classList.add('active');
+            addLog(`Opened preview for ${deliverable.name}`, 'info');
+        }
+
+        function hideModal() {
+            document.getElementById('modal').classList.remove('active');
+        }
+
+        function generatePreview(filename) {
+            const previews = {
+                'dashboard.html': '<!DOCTYPE html>\n<html lang="it">\n<head>\n    <meta charset="UTF-8">\n    <title>Agent Command Center</title>\n    <style>\n        :root {\n            --bg-primary: #0F0F0F; --bg-card: #1A1A1A;\n            --bg-hover: #252525; --bg-input: #262626',
+                'README.md': '# Agent Command Center\n\nDashboard per il sistema di agenti automatizzati a 8 fasi.\n\n## Installazione\n\n1. Clona il repository\n2. Apri `dashboard.html` nel browser',
+                'MANUAL.md': '# Manuale d\'Uso\n\n## Comandi Disponibili\n\n- `/fase <n> <progetto>` - Cambia fase attiva\n- `/status` - Mostra stato agenti\n- `/help` - Elenco comandi',
+                'QA-REPORT.md': '# QA Report\n\n## Checklist Funzionalità\n\n- [ ] Dashboard responsive\n- [ ] Modal preview\n- [ ] LocalStorage sync\n- [ ] Storage warning <20%',
+                'outreach-messages.md': '# Messaggi Outreach\n\n## Cold Email Template\n\nCiao [Nome],\n\nHo notato la tua discussione su [topic]. Abbiamo costruito una soluzione...',
+                'social-content.md': '# Social Content\n\n## Launch Tweet\n\n🚀 Appena rilasciato: Agent Command Center! Dashboard dark mode per gestire il tuo team di agenti AI. Zero dipendenze, vanilla JS.\n\nProvalo → [link]'
+            };
+            return previews[filename] || `Contenuto di ${filename}...`;
+        }
+
+        // LocalStorage for notes
+        function loadNotes() {
+            const saved = localStorage.getItem('dashboard_notes');
+            if (saved) {
+                document.getElementById('notesArea').value = saved;
+            }
+        }
+
+        // Clock
+        function updateClock() {
+            const now = new Date();
+            const time = now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+            document.getElementById('clock').textContent = time;
+        }
+    </script>
+</body>
+</html>
