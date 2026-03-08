@@ -1,0 +1,155 @@
+MOCHA APP PROMPT: Agent Command Center Dashboard
+================================================
+
+CREATE A FULLY FUNCTIONAL DASHBOARD APP with the following specifications:
+
+---
+
+DESIGN SYSTEM
+-------------
+Theme: Dark, professional, clean (NOT hacker/terminal style)
+
+Colors:
+- Background primary: #0F0F0F
+- Card background: #1A1A1A
+- Border: #2A2A2A
+- Text primary: #F5F5F5
+- Text secondary: #A3A3A3
+
+Accents:
+- Success: #22C55E (green)
+- Warning: #F97316 (orange)
+- Critical: #EF4444 (red)
+- Info: #3B82F6 (blue)
+- Purple: #A855F7 (agents)
+
+Typography: System font stack, clean hierarchy
+
+---
+
+LAYOUT (Responsive Grid)
+------------------------
+Desktop (3 columns): | Tasks | Agents | Deliverables |
+                     | Command Box | Logs |
+                     | Storage (full width) |
+
+Tablet (2 columns), Mobile (1 column)
+
+---
+
+SECTIONS (in priority order):
+
+1. HEADER
+   - "Agent Command Center" title with ghost emoji 👻
+   - Current project badge
+   - Live clock
+   - Connection status dot
+
+2. TASKS SECTION (Priority #1)
+   - Tabs: "Attivi" | "In Coda" | "Completati"
+   - Task cards with:
+     * Type icon (code, doc, search)
+     * Title
+     * Assigned agent badge (colored by phase 1-8)
+     * Status/progress indicator
+     * Timestamp
+
+3. AGENTS GRID (Priority #2) - 8 cards
+   Each agent card shows:
+   - Icon + Name (see list below)
+   - Status dot (online/working/offline)
+   - Current task (if any)
+   - Last activity time
+   - Quick action button
+
+   AGENTS LIST:
+   1. Manager (Fase 1) - 💼 - Purple
+   2. Atlas (Fase 2) - 🌍 - Blue
+   3. Product Manager (Fase 3) - 📋 - Indigo
+   4. Senior Dev (Fase 4) - 💻 - Cyan
+   5. Tech Writer (Fase 5) - 📝 - Teal
+   6. Sentinel (Fase 6) - 🛡️ - Amber
+   7. Copywriter (Fase 7) - ✍️ - Pink
+   8. Clip/Postiz (Fase 8) - 📱 - Rose
+
+4. DELIVERABLES (Priority #3)
+   - Scrollable list of recent files
+   - File icon per type (.md, .html, .json, .js, .py)
+   - Filename + first 50 chars preview
+   - Timestamp
+   - Badge: "New" | "Viewed" | "Modified"
+   - CLICKABLE: Opens modal with file preview
+
+5. COMMAND BOX (Priority #4)
+   - Large prominent input
+   - Placeholder: "Esegui comando o seleziona azione..."
+   - Execute button (blue)
+   - Suggested commands dropdown:
+     * "/fase 1 [project]" - Setup
+     * "/fase 2 [project]" - Market research
+     * "/fase 3 [project]" - PRD
+     * "/fase 4 [project]" - Coding
+     * "/fase 5 [project]" - Documentation
+     * "/fase 6 [project]" - QA
+     * "/fase 7 [project]" - Outreach
+     * "/fase 8 [project]" - Marketing
+     * "/status" - Refresh data
+     * "/clear" - Clear logs
+   - Command history below
+
+6. LOGS LIVE (Priority #5)
+   - Terminal-style but clean (not full hacker)
+   - Format: [HH:MM:SS] [LEVEL] Message
+   - Levels: INFO (blue), SUCCESS (green), WARNING (orange), ERROR (red)
+   - Auto-scroll toggle
+   - Clear button
+   - Show last 50 entries
+
+7. STORAGE/VPS (Priority #6)
+   - Progress bar: used/total space
+   - Warning if < 20% free (turns orange/red)
+   - Folder breakdown:
+     * /projects
+     * /agents
+     * /memory
+     * /logs
+     * /docs
+   - Each: size + last modified
+   - Notes section (textarea, persisted)
+
+---
+
+FUNCTIONALITY REQUIREMENTS
+--------------------------
+1. Use realistic mock data for all sections
+2. Make deliverables clickable - open modal with "file preview"
+3. Command box should be functional (show feedback when executing)
+4. Task tabs should switch content
+5. Agent status should look realistic (some working, some online, some idle)
+6. Logs should scroll and have toggle for auto-scroll
+7. Storage bar should animate on load
+8. Notes textarea should persist to localStorage
+9. Clock should update every second
+10. All buttons should have hover states
+
+---
+
+TECHNICAL CONSTRAINTS
+---------------------
+- Single HTML file (or React/Vue component)
+- Pure CSS, no external frameworks if possible (or minimal)
+- All SVG icons inline (no external icon fonts)
+- Responsive: must work on 320px mobile up to desktop
+- No placeholder text - use realistic content
+
+---
+
+DELIVERABLE
+-----------
+Provide complete, production-ready code that:
+1. Opens without errors
+2. Is visually polished and professional
+3. Has all interactivity working
+4. Works on mobile and desktop
+5. Uses the exact color palette specified
+6. Includes this prompt structure for reference
